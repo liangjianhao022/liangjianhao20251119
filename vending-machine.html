@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>自动售货系统</title>
+    <link rel="stylesheet" href="vending-machine.css">
+</head>
+<body>
+    <div class="container">
+        <!-- 页面标题 -->
+        <header class="header">
+            <h1>🏪 智能自动售货系统</h1>
+            <p>面向对象编程实现 - JavaScript ES6</p>
+        </header>
+
+        <!-- 主要内容区域 -->
+        <main class="main-content">
+            <!-- 左侧：商品展示区 -->
+            <section class="products-section">
+                <h2>📦 商品列表</h2>
+                <div id="productsList" class="products-grid">
+                    <!-- 商品卡片将通过JavaScript动态生成 -->
+                </div>
+            </section>
+
+            <!-- 右侧：操作区 -->
+            <section class="operations-section">
+                <!-- 购买操作区 -->
+                <div class="operation-card">
+                    <h3>💰 购买商品</h3>
+                    <div class="form-group">
+                        <label for="selectProduct">选择商品：</label>
+                        <select id="selectProduct" class="form-control">
+                            <option value="">请选择商品</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="quantity">购买数量：</label>
+                        <input type="number" id="quantity" min="1" value="1" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label for="money">投入金额（元）：</label>
+                        <input type="number" id="money" min="0" step="0.1" placeholder="0.00" class="form-control">
+                    </div>
+                    <button id="buyBtn" class="btn btn-primary">购买</button>
+                </div>
+
+                <!-- 补货操作区 -->
+                <div class="operation-card">
+                    <h3>📦 补货管理</h3>
+                    <div class="form-group">
+                        <label for="restockProduct">选择商品：</label>
+                        <select id="restockProduct" class="form-control">
+                            <option value="">请选择商品</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="restockQuantity">补货数量：</label>
+                        <input type="number" id="restockQuantity" min="1" value="1" class="form-control">
+                    </div>
+                    <button id="restockBtn" class="btn btn-secondary">补货</button>
+                </div>
+
+                <!-- 统计信息区 -->
+                <div class="operation-card">
+                    <h3>📊 销售统计</h3>
+                    <div id="salesStats" class="stats-display">
+                        <!-- 统计信息将通过JavaScript动态更新 -->
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- 消息提示区 -->
+        <section class="message-section">
+            <div id="messageArea" class="message-area">
+                <!-- 系统消息将在这里显示 -->
+            </div>
+        </section>
+
+        <!-- 底部信息 -->
+        <footer class="footer">
+            <p>© 2024 自动售货系统 - JavaScript面向对象编程示例</p>
+        </footer>
+    </div>
+
+    <!-- 引入JavaScript文件 -->
+    <script src="vending-machine.js"></script>
+    <script>
+        /**
+         * 页面交互逻辑 - 绑定DOM事件和操作
+         */
+
+        // 全局变量：售货机实例
+        let vendingMachine;
+
+        /**
+         * 页面加载完成后初始化
+         */
+        document.addEventListener('DOMContentLoaded', function() {
+            // 初始化售货机
+            initializeVendingMachine();
+            
+            // 绑定事件监听器
+            bindEventListeners();
+            
+            // 初始显示商品和统计信息
+            updateDisplay();
+        });
+
+        /**
+         * 初始化售货机 - 创建商品和售货机实例
+         */
+        function initializeVendingMachine() {
+            // 创建售货机实例
+            vendingMachine = new SellingMachine();
+            
+            // 添加初始商品
+            vendingMachine.addProduct(new Product("可口可乐", 3.5, 10));
+            vendingMachine.addProduct(new Product("雪碧", 3.0, 8));
+            vendingMachine.addProduct(new Product("矿泉水", 2.0, 15));
+            vendingMachine.addProduct(new Product("薯片", 5.5, 6));
+            vendingMachine.addProduct(new Product("巧克力", 4.0, 12));
+            vendingMachine.addProduct(new Product("饼干", 3.5, 9));
+            
+            showMessage("系统初始化完成！售货机已准备就绪。", "success");
+        }
+
+        /**
+         * 绑定所有事件监听器
+         */
+        function bindEventListeners() {
+            // 购买按钮事件
+            document.getElementById('buyBtn').addEventListener('click', handlePurchase);
+            
+            // 补货按钮事件
+            document.getElementById('restockBtn').addEventListener('click', handleRestock);
+            
+            // 商品选择变化事件 - 自动计算金额
+            document.getElementById('selectProduct').addEventListener('change', updateMoneyField);
+            document.getElementById('quantity').addEventListener('input', updateMoneyField);
+            
+            // 输入框回车事件
+            document.getElementById('money').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') handlePurchase();
+            });
+            
+            document.getElementById('restockQuantity').addEventListener('keypress', function(e) {
+                if (e.key === 'Enter') handleRestock();
+            });
+        }
+
+        /**
+         * 处理购买操作
+         */
+        function handlePurchase() {
+            const productName = document.getElementById('selectProduct').value;
+            const quantity = parseInt(document.getElementById('quantity').value);
+            const money = parseFloat(document.getElementById('money').value);
+            
+            // 验证输入
+            if (!productName) {
+                showMessage("请选择要购买的商品！", "error");
+                return;
+            }
+            
+            if (!quantity || quantity <= 0) {
+                showMessage("请输入有效的购买数量！", "error");
+                return;
+            }
+            
+            if (!money || money <= 0) {
+                showMessage("请输入有效的金额！", "error");
+                return;
+            }
+            
+            // 执行购买
+            const result = vendingMachine.sell(productName, money, quantity);
+            
+            if (result.success) {
+                showMessage(result.message, "success");
+                // 清空输入框
+                document.getElementById('selectProduct').value = '';
+                document.getElementById('quantity').value = '1';
+                document.getElementById('money').value = '';
+            } else {
+                showMessage(result.message, "error");
+            }
+            
+            // 更新显示
+            updateDisplay();
+        }
+
+        /**
+         * 处理补货操作
+         */
+        function handleRestock() {
+            const productName = document.getElementById('restockProduct').value;
+            const quantity = parseInt(document.getElementById('restockQuantity').value);
+            
+            // 验证输入
+            if (!productName) {
+                showMessage("请选择要补货的商品！", "error");
+                return;
+            }
+            
+            if (!quantity || quantity <= 0) {
+                showMessage("请输入有效的补货数量！", "error");
+                return;
+            }
+            
+            // 执行补货
+            const message = vendingMachine.restock(productName, quantity);
+            showMessage(message, "info");
+            
+            // 清空输入框并更新显示
+            document.getElementById('restockQuantity').value = '1';
+            updateDisplay();
+        }
+
+        /**
+         * 根据选择的商品和数量自动计算金额
+         */
+        function updateMoneyField() {
+            const productName = document.getElementById('selectProduct').value;
+            const quantity = parseInt(document.getElementById('quantity').value) || 1;
+            
+            if (productName && quantity > 0) {
+                const product = vendingMachine.getProduct(productName);
+                if (product) {
+                    const totalPrice = product.price * quantity;
+                    document.getElementById('money').value = totalPrice.toFixed(2);
+                }
+            }
+        }
+
+        /**
+         * 更新页面显示 - 商品列表、下拉框、统计信息
+         */
+        function updateDisplay() {
+            updateProductsList();
+            updateSelectOptions();
+            updateSalesStats();
+        }
+
+        /**
+         * 更新商品列表显示
+         */
+        function updateProductsList() {
+            const container = document.getElementById('productsList');
+            container.innerHTML = '';
+            
+            if (vendingMachine.products.size === 0) {
+                container.innerHTML = '<p class="no-products">暂无商品</p>';
+                return;
+            }
+            
+            vendingMachine.products.forEach((product, name) => {
+                const card = createProductCard(product);
+                container.appendChild(card);
+            });
+        }
+
+        /**
+         * 创建商品卡片元素
+         */
+        function createProductCard(product) {
+            const card = document.createElement('div');
+            card.className = 'product-card';
+            
+            // 根据库存状态设置样式
+            if (product.stock === 0) {
+                card.classList.add('out-of-stock');
+            } else if (product.stock < 5) {
+                card.classList.add('low-stock');
+            }
+            
+            card.innerHTML = `
+                <div class="product-name">${product.name}</div>
+                <div class="product-price">￥${product.price.toFixed(2)}</div>
+                <div class="product-stock">库存: ${product.stock}件</div>
+                <div class="product-status">${getStockStatus(product.stock)}</div>
+            `;
+            
+            return card;
+        }
+
+        /**
+         * 获取库存状态文本
+         */
+        function getStockStatus(stock) {
+            if (stock === 0) return '🚫 已售罄';
+            if (stock < 5) return '⚠️ 库存紧张';
+            return '✅ 现货充足';
+        }
+
+        /**
+         * 更新下拉框选项
+         */
+        function updateSelectOptions() {
+            const buySelect = document.getElementById('selectProduct');
+            const restockSelect = document.getElementById('restockProduct');
+            
+            // 保存当前选择
+            const currentBuyValue = buySelect.value;
+            const currentRestockValue = restockSelect.value;
+            
+            // 清空选项
+            buySelect.innerHTML = '<option value="">请选择商品</option>';
+            restockSelect.innerHTML = '<option value="">请选择商品</option>';
+            
+            // 添加商品选项
+            vendingMachine.products.forEach((product, name) => {
+                // 购买下拉框只显示有库存的商品
+                if (product.stock > 0) {
+                    const option = document.createElement('option');
+                    option.value = name;
+                    option.textContent = `${name} - ￥${product.price.toFixed(2)}`;
+                    buySelect.appendChild(option);
+                }
+                
+                // 补货下拉框显示所有商品
+                const restockOption = document.createElement('option');
+                restockOption.value = name;
+                restockOption.textContent = `${name} (当前库存: ${product.stock})`;
+                restockSelect.appendChild(restockOption);
+            });
+            
+            // 恢复之前的选择（如果仍然有效）
+            buySelect.value = currentBuyValue;
+            restockSelect.value = currentRestockValue;
+        }
+
+        /**
+         * 更新销售统计显示
+         */
+        function updateSalesStats() {
+            const statsContainer = document.getElementById('salesStats');
+            const stats = vendingMachine.getSalesStats();
+            const inventory = vendingMachine.getInventoryOverview();
+            
+            statsContainer.innerHTML = `
+                <div class="stats-section">
+                    <h4>销售统计</h4>
+                    <pre>${stats}</pre>
+                </div>
+                <div class="stats-section">
+                    <h4>库存总览</h4>
+                    <pre>${inventory}</pre>
+                </div>
+            `;
+        }
+
+        /**
+         * 显示系统消息
+         */
+        function showMessage(message, type = 'info') {
+            const messageArea = document.getElementById('messageArea');
+            const messageElement = document.createElement('div');
+            messageElement.className = `message message-${type}`;
+            messageElement.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            
+            // 添加到消息区域顶部
+            messageArea.insertBefore(messageElement, messageArea.firstChild);
+            
+            // 限制消息数量
+            while (messageArea.children.length > 5) {
+                messageArea.removeChild(messageArea.lastChild);
+            }
+            
+            // 3秒后自动消失
+            setTimeout(() => {
+                if (messageElement.parentNode) {
+                    messageElement.style.opacity = '0';
+                    setTimeout(() => {
+                        if (messageElement.parentNode) {
+                            messageElement.parentNode.removeChild(messageElement);
+                        }
+                    }, 300);
+                }
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
